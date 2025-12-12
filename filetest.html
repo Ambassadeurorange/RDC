@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title>FACULTE DE MEDECINE - UOB</title>
+  <meta name="description" content="">
+  <meta name="keywords" content="">
+
+  <!-- Favicons -->
+  <link href="assets/img/logouob.png" rel="icon">
+  <link href="assets/img/logouob.png" rel="apple-touch-icon">
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Source+Sans+Pro:ital,wght@0,200;0,300;0,400;0,600;0,700;0,900;1,200;1,300;1,400;1,600;1,700;1,900&display=swap" rel="stylesheet">
+
+  <!-- Vendor CSS Files -->
+  <link href="assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+  <link href="assets/vendor/aos/aos.css" rel="stylesheet">
+  <link href="assets/vendor/glightbox/css/glightbox.min.css" rel="stylesheet">
+  <link href="assets/vendor/swiper/swiper-bundle.min.css" rel="stylesheet">
+
+  <!-- Main CSS File -->
+  <link href="assets/css/main.css" rel="stylesheet"> 
+
+
+</head>
+<style>
+#articles-section {
+  background: #f8f9fa;
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+}
+.article-card {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  transition: transform 0.15s;
+  border-left: 5px solid #0d6efd;
+}
+.article-card:hover {
+  transform: translateY(-6px) scale(1.01);
+  box-shadow: 0 8px 32px rgba(13,110,253,0.10);
+}
+.article-title {
+  color: #0d6efd;
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.article-meta {
+  font-size: 0.95rem;
+  color: #6c757d;
+}
+.article-doi {
+  font-size: 0.95rem;
+  color: #198754;
+  word-break: break-all;
+}
+.article-summary {
+  font-size: 1.05rem;
+  color: #333;
+}
+</style>
+<script>
+const SHEETDB_URL = "https://sheetdb.io/api/v1/8lg4ejkr9p18w";
+let allArticles = [];
+let currentPage = 1;
+const ARTICLES_PER_PAGE = 10;
+
+function createArticleCard(article) {
+  const url = encodeURIComponent(window.location.href);
+  const title = encodeURIComponent(article.Titre || "Article scientifique");
+  const summary = encodeURIComponent(article.Resumé || "");
+  const doi = article.DOI ? encodeURIComponent(`https://doi.org/${article.DOI}`) : url;
+  const shareText = encodeURIComponent(`${article.Titre || ''} - ${article.Auteurs || ''}`);
+  return `
+    <div class="col-12">
+      <div class="article-card p-4 mb-4 h-100 d-flex flex-column flex-md-row align-items-start">
+        <div class="flex-grow-1">
+          <div class="mb-2 article-title">${article.Titre || "Titre inconnu"}</div>
+          <div class="article-meta mb-1"><i class="bi bi-people"></i> <b>Auteurs:</b> ${article.Auteurs || "N/A"}</div>
+          <div class="article-meta mb-1"><i class="bi bi-calendar-event"></i> <b>Date:</b> ${article["Date de publication"] || "N/A"}</div>
+          <div class="article-doi mb-2"><i class="bi bi-link-45deg"></i> <b>DOI:</b> 
+            ${article.DOI ? `<a href=\"https://doi.org/${article.DOI}\" target=\"_blank\">${article.DOI}</a>` : "N/A"}
+          </div>
+          <div class="article-summary mt-2"><b>Résumé:</b><br>${article.Resumé || "Aucun résumé disponible."}</div>
+          <div class="mt-3">
+            <span class="me-2">Partager :</span>
+            <a class="btn btn-sm btn-success me-1" target="_blank" title="Partager sur WhatsApp" href="https://wa.me/?text=${shareText}%20${doi}"><i class="bi bi-whatsapp"></i></a>
+            <a class="btn btn-sm btn-primary me-1" target="_blank" title="Partager sur Facebook" href="https://www.facebook.com/sharer/sharer.php?u=${doi}&quote=${title}"><i class="bi bi-facebook"></i></a>
+            <a class="btn btn-sm btn-info me-1" target="_blank" title="Partager sur LinkedIn" href="https://www.linkedin.com/shareArticle?mini=true&url=${doi}&title=${title}&summary=${summary}"><i class="bi bi-linkedin"></i></a>
+            <a class="btn btn-sm btn-secondary me-1" target="_blank" title="Partager par Email" href="mailto:?subject=${title}&body=${summary}%20${doi}"><i class="bi bi-envelope"></i></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderArticles(articles) {
+  const list = document.getElementById("articles-list");
+  const countDiv = document.getElementById("articles-count");
+  const paginationDiv = document.getElementById("articles-pagination");
+  if (countDiv) {
+    if (articles.length === 0) {
+      countDiv.textContent = "Aucun résultat trouvé";
+    } else if (articles.length === 1) {
+      countDiv.textContent = "1 résultat correspondant";
+    } else {
+      countDiv.textContent = `${articles.length} résultats correspondants`;
+    }
+  }
+  // Pagination
+  const totalPages = Math.ceil(articles.length / ARTICLES_PER_PAGE) || 1;
+  if (currentPage > totalPages) currentPage = totalPages;
+  const start = (currentPage - 1) * ARTICLES_PER_PAGE;
+  const end = start + ARTICLES_PER_PAGE;
+  const paginated = articles.slice(start, end);
+  list.innerHTML = paginated.length ? paginated.map(createArticleCard).join("") : '<div class="col-12 text-center text-muted">Aucun article trouvé.</div>';
+  // Affichage pagination
+  if (paginationDiv) {
+    paginationDiv.innerHTML = '';
+    if (totalPages > 1) {
+      let html = '<nav><ul class="pagination justify-content-center">';
+      html += `<li class="page-item${currentPage === 1 ? ' disabled' : ''}"><a class="page-link" href="#" data-page="prev">&laquo;</a></li>`;
+      for (let i = 1; i <= totalPages; i++) {
+        html += `<li class="page-item${i === currentPage ? ' active' : ''}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+      }
+      html += `<li class="page-item${currentPage === totalPages ? ' disabled' : ''}"><a class="page-link" href="#" data-page="next">&raquo;</a></li>`;
+      html += '</ul></nav>';
+      paginationDiv.innerHTML = html;
+      // Gestion des clics
+      paginationDiv.querySelectorAll('a.page-link').forEach(link => {
+        link.addEventListener('click', function(e) {
+          e.preventDefault();
+          let page = this.getAttribute('data-page');
+          if (page === 'prev' && currentPage > 1) currentPage--;
+          else if (page === 'next' && currentPage < totalPages) currentPage++;
+          else if (!isNaN(parseInt(page))) currentPage = parseInt(page);
+          renderArticles(articles);
+        });
+      });
+    }
+  }
+}
+
+function filterArticles() {
+  currentPage = 1;
+  const search = document.getElementById("searchInput").value.trim().toLowerCase();
+  const month = document.getElementById("monthInput").value;
+  const year = document.getElementById("yearInput").value.trim();
+  const sort = document.getElementById("sortInput").value;
+  let filtered = allArticles.filter(article => {
+    // Recherche texte (titre, auteurs, DOI, résumé)
+    const text = [article.Titre, article.Auteurs, article.DOI, article.Resumé].join(" ").toLowerCase();
+    if (search && !text.includes(search)) return false;
+    // Date de publication (format attendu: JJ/MM/AAAA ou MM/AAAA ou AAAA)
+    let date = (article["Date de publication"] || "").trim();
+    let dateParts = date.split(/[\/\-]/); // supporte JJ/MM/AAAA ou MM-AAAA
+    let artMonth = dateParts.length >= 2 ? dateParts[1].padStart(2, '0') : "";
+    let artYear = dateParts.length >= 3 ? dateParts[2] : (dateParts.length === 2 ? dateParts[1] : "");
+    if (month && artMonth !== month) return false;
+    if (year && artYear !== year) return false;
+    return true;
+  });
+  // Tri
+  filtered.sort((a, b) => {
+    switch (sort) {
+      case "date_desc": {
+        // Date plus récent d'abord
+        return compareDates(b["Date de publication"], a["Date de publication"]);
+      }
+      case "date_asc": {
+        // Date plus ancien d'abord
+        return compareDates(a["Date de publication"], b["Date de publication"]);
+      }
+      case "titre_az": {
+        return (a.Titre || "").localeCompare(b.Titre || "");
+      }
+      case "titre_za": {
+        return (b.Titre || "").localeCompare(a.Titre || "");
+      }
+      case "auteur_az": {
+        return (a.Auteurs || "").localeCompare(b.Auteurs || "");
+      }
+      case "auteur_za": {
+        return (b.Auteurs || "").localeCompare(a.Auteurs || "");
+      }
+      default:
+        return 0;
+    }
+  });
+  renderArticles(filtered);
+}
+
+function compareDates(dateA, dateB) {
+  // Supporte JJ/MM/AAAA, MM/AAAA, AAAA
+  if (!dateA && !dateB) return 0;
+  if (!dateA) return 1;
+  if (!dateB) return -1;
+  const partsA = dateA.split(/[\/\-]/).reverse();
+  const partsB = dateB.split(/[\/\-]/).reverse();
+  const strA = partsA.map(x => x.padStart(2, '0')).join('');
+  const strB = partsB.map(x => x.padStart(2, '0')).join('');
+  return strA.localeCompare(strB);
+}
+
+async function loadArticles() {
+  const loading = document.getElementById("articles-loading");
+  const error = document.getElementById("articles-error");
+  const list = document.getElementById("articles-list");
+  loading.style.display = "";
+  error.classList.add("d-none");
+  list.innerHTML = "";
+
+  try {
+    const res = await fetch(SHEETDB_URL);
+    if (!res.ok) throw new Error("Erreur lors du chargement des articles.");
+    const articles = await res.json();
+    if (!articles.length) throw new Error("Aucun article trouvé.");
+    allArticles = articles;
+    renderArticles(allArticles);
+  } catch (e) {
+    error.textContent = e.message;
+    error.classList.remove("d-none");
+  } finally {
+    loading.style.display = "none";
+  }
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  loadArticles();
+  document.getElementById("searchInput").addEventListener("input", function(e) {
+    // Ne filtre pas en temps réel, laisse le bouton gérer
+  });
+  document.getElementById("monthInput").addEventListener("change", function(e) {
+    // Ne filtre pas en temps réel, laisse le bouton gérer
+  });
+  document.getElementById("yearInput").addEventListener("input", function(e) {
+    // Ne filtre pas en temps réel, laisse le bouton gérer
+  });
+  document.getElementById("resetFilters").addEventListener("click", function() {
+    document.getElementById("searchInput").value = "";
+    document.getElementById("monthInput").value = "";
+    document.getElementById("yearInput").value = "";
+    document.getElementById("sortInput").value = "date_desc";
+    renderArticles(allArticles);
+  });
+  document.getElementById("articles-filter-form").addEventListener("submit", function(e) {
+    e.preventDefault();
+    filterArticles();
+  });
+});
+</script>
+<body class="index-page">
+
+  <header id="header" class="header d-flex align-items-center sticky-top">
+    <div class="container-fluid position-relative d-flex align-items-center justify-content-between">
+
+      <a href="index.html" class="logo d-flex align-items-center me-auto me-xl-0">
+        <!-- Uncomment the line below if you also wish to use an image logo -->
+        <!-- <img src="assets/img/logo.png" alt=""> -->
+         <img src="assets/img/logouob.png" alt="Logo" style="height: 24px; margin: 0 8px; vertical-align: middle;">
+       <b> <h6 class="sitename">Faculté de Médecine</h6></b>
+         
+        <span>UOB</span>
+      </a>
+
+      <nav id="navmenu" class="navmenu">
+        <ul>
+          <li><a href="index.html" class="active">Accueil<br></a></li>
+          <li><a href="LaFaculte.html" class="active">La Faculté<br></a></li>
+ <li class="dropdown"><a href="Formations.html"><span>Formations</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
+            <ul>
+              <li><a href="Formations.html">Non Formations</a></li>
+              <li><a href="Medecine_Generale.html">Médecine Générale</a></li>
+              <li><a href="3eCycle.html">3ème Cycle</a></li>
+              <li><a href="Formation_Continue.html">Formation Continue</a></li>
+              <li><a href="Programmes_Internationnaux.html">Programmes Internationaux</a></li>
+              <li><a href="Stage_Pratique.html">Stages Pratiques</a></li>
+            </ul>
+          </li>
+          <li><a href="Admission.html" class="active">Admission<br></a></li>
+<li class="dropdown"><a href="Recherche.html"><span>Recherche</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
+            <ul>
+              <li><a href="Publications.html">Publications</a></li>
+              <li><a href="Laboratoire.html">Laboratoires</a></li>
+              <li><a href="Evenements.html">Evenements scientifiques</a></li>
+              <li><a href="Projet_Recherche.html">Projets de recherche</a></li>
+            </ul>
+          </li>
+          <li class="dropdown"><a href="Etudiants.html"><span>Etudiants</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
+            <ul>
+              <li><a href="Espace_Etudiants.html">Espace Etudiant</a></li>
+              <li><a href="Bourses.html">Bourses et Aides</a></li>
+              <li><a href="Espace_Etudiants.html">Vie Etudiante</a></li>
+              <li><a href="Espace_Etudiants.html">Associations Etudiantes</a></li>
+            </ul>
+          </li>
+          <li class="dropdown"><a href="Actualites.html"><span>Actualités</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
+            <ul>
+              <li><a href="Evenements.html">Événements à venir</a></li>
+              <li><a href="Actualite_Medical.html">Actualité Médical</a></li>
+              <li><a href="Valve.html">Annonces importantes</a></li>
+              <li><a href="recherche.html">Médias et publications</a></li>
+            </ul>
+          </li>
+          <li><a href="Contacts.html">Contact</a></li>
+        </ul>
+        <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+      </nav>
+
+      <a class="btn-getstarted" href="Abonnes.html">S'abonner</a>
+
+    </div>
+        <style>
+    .sent-message {
+      display: none;
+      background: #198754;
+      color: #fff !important;
+      font-size: 1.15rem;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 16px 18px;
+      margin-top: 18px;
+      box-shadow: 0 2px 8px rgba(25,135,84,0.10);
+      text-align: center;
+      position: relative;
+    }
+    .sent-message::before {
+      content: "\f26b";
+      font-family: "Bootstrap-icons";
+      font-size: 1.5rem;
+      color: #fff;
+      margin-right: 10px;
+      vertical-align: middle;
+      display: inline-block;
+    }
+    </style>
+  </header>
+<!-- ...navbar ici... -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+  <!-- ...contenu de la navbar... -->
+</nav>
+
+<!-- Bande passante sticky sous la navbar -->
+<div class="bande-passante-sticky">
+  <marquee behavior="scroll" direction="left">
+  <span style="color:#ffffff; font-weight:bold; font-size:1.1rem;">
+    📢 Aucune information sur le programme d’activités de la Faculté de Médecine de l’UOB n’est disponible pour le moment. Veuillez revenir plus tard.
+📩 En cas d’urgence, cliquez sur « Contact » dans le menu pour nous faire part de votre préoccupation....... ... 
+📢 Aucune information sur le programme d’activités de la Faculté de Médecine de l’UOB n’est disponible pour le moment. Veuillez revenir plus tard.
+📩 En cas d’urgence, cliquez sur « Contact » dans le menu pour nous faire part de votre préoccupation....... ...
+📢 Aucune information sur le programme d’activités de la Faculté de Médecine de l’UOB n’est disponible pour le moment. Veuillez revenir plus tard.
+📩 En cas d’urgence, cliquez sur « Contact » dans le menu pour nous faire part de votre préoccupation....... ...
+  </span>
+  </marquee>
+</div>
+
+  <main class="main">
+  
+<section class="container py-5" id="articles-section">
+  <div class="text-center mb-5">
+    <h2 class="display-5 fw-bold text-primary">Articles Scientifiques</h2>
+    <p class="lead text-secondary">Découvrez les dernières publications de la Faculté de Médecine</p>
+  </div>
+  <!-- Barre de recherche et filtres -->
+  <form id="articles-filter-form" class="row g-3 align-items-end mb-4 justify-content-center" onsubmit="event.preventDefault(); filterArticles();">
+        <div class="col-md-4">
+          <label for="searchInput" class="form-label">Recherche (titre, auteur, DOI, mots clés)</label>
+          <input type="text" class="form-control" id="searchInput" placeholder="Rechercher...">
+        </div>
+        <div class="col-md-3">
+          <label for="monthInput" class="form-label">Mois</label>
+          <select class="form-select" id="monthInput">
+            <option value="">Tous</option>
+            <option value="01">Janvier</option>
+            <option value="02">Février</option>
+            <option value="03">Mars</option>
+            <option value="04">Avril</option>
+            <option value="05">Mai</option>
+            <option value="06">Juin</option>
+            <option value="07">Juillet</option>
+            <option value="08">Août</option>
+            <option value="09">Septembre</option>
+            <option value="10">Octobre</option>
+            <option value="11">Novembre</option>
+            <option value="12">Décembre</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="yearInput" class="form-label">Année</label>
+          <input type="number" class="form-control" id="yearInput" placeholder="Année">
+        </div>
+        <div class="col-md-2">
+          <label for="sortInput" class="form-label">Trier par</label>
+          <select class="form-select" id="sortInput">
+            <option value="date_desc">Date (plus récent)</option>
+            <option value="date_asc">Date (plus ancien)</option>
+            <option value="titre_az">Titre (A-Z)</option>
+            <option value="titre_za">Titre (Z-A)</option>
+            <option value="auteur_az">Auteur (A-Z)</option>
+            <option value="auteur_za">Auteur (Z-A)</option>
+          </select>
+        </div>
+        <div class="col-md-1 d-grid">
+          <button type="submit" class="btn btn-success">Rechercher</button>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="button" class="btn btn-secondary" id="resetFilters">Réinitialiser</button>
+        </div>
+      </form>
+      <div class="row mb-2">
+        <div class="col text-end pe-2">
+          <span id="articles-count" class="fw-bold text-primary"></span>
+        </div>
+      </div>
+      <div id="articles-pagination" class="mb-3"></div>
+  <div id="articles-list" class="row g-4 justify-content-center">
+    <!-- Les articles seront injectés ici -->
+  </div>
+  <div id="articles-loading" class="text-center my-5">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="mt-3">Chargement des articles...</p>
+  </div>
+  <div id="articles-error" class="alert alert-danger d-none text-center"></div>
+  <div id="articles-pagination" class="mt-4 text-center">
+    <!-- La pagination sera injectée ici -->
+  </div>
+</section>
+ </main>
+
+  <footer id="footer" class="footer dark-background">
+
+    <div class="footer-top">
+      <div class="container">
+        <div class="row gy-4">
+          <div class="col-lg-4 col-md-6 footer-about">
+            <a href="index.html" class="logo d-flex align-items-center">
+              <span class="sitename">Faculté de médecine</span>
+            </a>
+           <h3>
+  <img src="assets/img/logouob.png" alt="Logo UOB" style="height:32px; vertical-align:middle; margin-right:8px;">
+  <span style="color:#dc3545;">U</span>niversité 
+  <span style="color:#ffc107;">O</span>fficielle de 
+  <span style="color:#0d6efd;">B</span>ukavu
+</h3>
+            <div class="footer-contact pt-3">
+              <p> Av michombero, route de l'aeroport, C. Kadutu </p>
+              <p>Bukavu, Sud-kivu 570</p>
+              <p class="mt-3"><strong>Phone:</strong> <span>+243996991891</span></p>
+              <p><strong>Email:</strong> <span>facmed@uob.cd</span></p>
+            </div>
+          </div>
+
+          
+        </div>
+      </div>
+    </div>
+
+    <div class="copyright text-center">
+      <div class="container d-flex flex-column flex-lg-row justify-content-center justify-content-lg-between align-items-center">
+
+        <div class="d-flex flex-column align-items-center align-items-lg-start">
+          <div>
+            © Copyright <strong><span>Site-Officiel</span></strong>. All Rights Reserved
+          </div>
+          <div class="credits">
+            <!-- All the links in the footer should remain intact. -->
+            <!-- You can delete the links only if you purchased the pro version. -->
+            <!-- Licensing information: https://bootstrapmade.com/license/ -->
+            <!-- Purchase the pro version with working PHP/AJAX contact form: https://bootstrapmade.com/herobiz-bootstrap-business-template/ -->
+            Designed by <a href#="">Fac-Med/UOB</a>
+          </div>
+        </div>
+
+        <div class="social-links order-first order-lg-last mb-3 mb-lg-0">
+          <a href#=""><i class="bi bi-twitter-x"></i></a>
+          <a href#=""><i class="bi bi-facebook"></i></a>
+          <a href#=""><i class="bi bi-instagram"></i></a>
+          <a href#=""><i class="bi bi-linkedin"></i></a>
+        </div>
+
+      </div>
+    </div>
+
+  </footer>
+
+  <!-- Scroll Top -->
+  <a href="#" id="scroll-top" class="scroll-top d-flex align-items-center justify-content-center"><i class="bi bi-arrow-up-short"></i></a>
+
+  <!-- Preloader -->
+  <div id="preloader"></div>
+
+  <!-- Vendor JS Files -->
+  <script src="assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+  <script src="assets/vendor/aos/aos.js"></script>
+  <script src="assets/vendor/glightbox/js/glightbox.min.js"></script>
+  <script src="assets/vendor/swiper/swiper-bundle.min.js"></script>
+  <script src="assets/vendor/imagesloaded/imagesloaded.pkgd.min.js"></script>
+  <script src="assets/vendor/isotope-layout/isotope.pkgd.min.js"></script>
+
+  <!-- Main JS File -->
+  <script src="assets/js/main.js"></script>
+
+  <script>
+document.addEventListener("DOMContentLoaded", function() {
+  const form = document.querySelector('.php-email-form');
+  const loading = form.querySelector('.loading');
+  const errorMsg = form.querySelector('.error-message');
+  const sentMsg = form.querySelector('.sent-message');
+
+  // Masquer les messages au départ
+  loading.style.display = "none";
+  errorMsg.style.display = "none";
+  sentMsg.style.display = "none";
+
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    loading.style.display = "block";
+    errorMsg.style.display = "none";
+    sentMsg.style.display = "none";
+
+    const formData = new FormData(form);
+
+    fetch(form.action, {
+      method: "POST",
+      body: formData,
+      headers: {
+        'Accept': 'application/json'
+      }
+    })
+    .then(response => {
+      loading.style.display = "none";
+      if (response.ok) {
+        sentMsg.style.display = "block";
+        form.reset();
+      } else {
+        response.json().then(data => {
+          errorMsg.textContent = data.error || "Une erreur est survenue. Veuillez réessayer.";
+          errorMsg.style.display = "block";
+        });
+      }
+    })
+    .catch(() => {
+      loading.style.display = "none";
+      errorMsg.textContent = "Une erreur est survenue. Veuillez réessayer.";
+      errorMsg.style.display = "block";
+    });
+  });
+});
+</script>
+</body>
+
+</html>
+
+
+
